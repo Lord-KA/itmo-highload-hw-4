@@ -116,4 +116,4 @@ I decided to implement rate limiter in Lua and load service in python. Each user
 My python producer was quite slow and couldn't fill the Redis enough to get evictions, so I had to limit its memory a lot (4Mb), get a big window (5s), low rate limit and so on.
 This way, I got about 15% rejections and about 10,000 evictions:
 
-![part-3-1](part-3-1png)
+![part-3-1](part-3-1.png)
