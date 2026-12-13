@@ -63,3 +63,24 @@ After a minute, cluster managed to find the missing node and showed 9 missing re
 *pic-4*
 
 I ran both jobs (with and without combiner) and got the same results. The time measurements are within error margin (that is quite big, 56-78s between identical combiner runs). RAM usage increase is very small too. So cluster can work (on same virtually allocated) as fast with 2 DataNodes as with 3. The only possible problem could be data loss.
+
+# part 2: Clickhouse
+
+## Partitioning & ordering
+
+As I am used to working with sharded DBs, I tried to use a hash of user_id as a partitioning scheme, but on one node it showed a pretty poor performance, because on analytical queries, prunning was nonexistent.
+
+After this, I decided to partition by month, I got (a) to work 25% faster. Its hard to be sure, but I think, this is due to easier workload paralleling between partitions, not prunning, it reads the whole table anyway. Queries (b) and (c) performance is not really affected by partitioning scheme.
+
+As we don't time the inserts in this task, I chose the most complete ordering scheme: `ORDER BY (country, event_type, event_time)`.
+
+## Q1
+*pic-1*
+
+## Q2
+*pic-2*
+
+## Q3
+*pic-3*
+
+# part 3:
