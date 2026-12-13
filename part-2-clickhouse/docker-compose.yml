@@ -1,0 +1,33 @@
+name: hw4-clickhouse
+
+services:
+  clickhouse:
+    # Pinned 26.8 LTS build, never `latest`.
+    image: clickhouse/clickhouse-server:26.8.63.7
+    hostname: clickhouse
+    environment:
+      CLICKHOUSE_USER: default
+      # A non-empty password lifts the image's localhost-only restriction on `default`.
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?copy .env.example to .env}
+      # Lets `default` run CREATE USER / ROLE / QUOTA / SETTINGS PROFILE from the init SQL.
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+    ports:
+      - "127.0.0.1:8123:8123" # HTTP interface
+      - "127.0.0.1:9000:9000" # native TCP (clickhouse-client)
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+      # Executed in lexical order (01_, 02_, ...) only while the data volume is empty.
+      # `z` relabels the folder for SELinux hosts; it is ignored elsewhere.
+      - ./initdb:/docker-entrypoint-initdb.d:ro,z
+    healthcheck:
+      # Probes the container address, not 127.0.0.1: during init the entrypoint
+      # runs a temporary server bound to localhost only, so this stays unhealthy
+      # until every init script has finished and the real server is up.
+      test: [CMD-SHELL, "wget --spider -q http://clickhouse:8123/ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 60
+      start_period: 10s
+
+volumes:
+  clickhouse_data:
