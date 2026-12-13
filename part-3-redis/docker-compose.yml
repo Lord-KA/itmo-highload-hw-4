@@ -1,0 +1,64 @@
+name: hw4-redis
+
+x-redis-image: &redis-image redis:8.12.2-alpine # pinned, never `latest`
+
+services:
+  redis:
+    image: *redis-image
+    hostname: redis
+    # All settings are in redis.conf except the password, which comes from .env
+    # so it is never committed.
+    command:
+      - redis-server
+      - /usr/local/etc/redis/redis.conf
+      - --requirepass
+      - ${REDIS_PASSWORD:?copy .env.example to .env}
+    environment:
+      # Lets redis-cli inside the container log in without -a
+      # (healthcheck, `docker compose exec redis redis-cli`).
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    ports:
+      # Host side only; containers always use redis:6379.
+      - "127.0.0.1:${REDIS_HOST_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data # AOF files: /data/appendonlydir
+      # `z` relabels for SELinux hosts; it is ignored elsewhere.
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf:ro,z
+    # Hard limit well above maxmemory (64mb): room for the AOF-rewrite fork and
+    # for memory maxmemory doesn't count (client buffers, the modules the image loads).
+    mem_limit: 256m
+    restart: unless-stopped
+    healthcheck:
+      # Stays unhealthy while Redis is still replaying the AOF (PING answers LOADING).
+      test: [CMD-SHELL, "redis-cli ping | grep -q PONG"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis-init:
+    image: *redis-image
+    depends_on:
+      redis:
+        condition: service_healthy
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - ./redis/init.sh:/init/init.sh:ro,z
+      - ./redis/ratelimit.lua:/init/ratelimit.lua:ro,z
+    command: [sh, /init/init.sh]
+    restart: "no"
+
+  loadtest:
+    build: ./loadtest
+    image: hw4-redis-loadtest:local
+    depends_on:
+      redis-init:
+        condition: service_completed_successfully
+    environment:
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      PYTHONUNBUFFERED: "1"
+    restart: "no"
+
+volumes:
+  redis_data:

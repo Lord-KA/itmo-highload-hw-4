@@ -66,6 +66,17 @@ I ran both jobs (with and without combiner) and got the same results. The time m
 
 # part 2: Clickhouse
 
+## Setup
+
+```
+cd part-2-clickhouse
+docker compose up -d clickhouse
+docker compose exec clickhouse clickhouse-client --password hw4-default-pass
+
+$ USE analytics
+$ <query on events table>
+```
+
 ## Partitioning & ordering
 
 As I am used to working with sharded DBs, I tried to use a hash of user_id as a partitioning scheme, but on one node it showed a pretty poor performance, because on analytical queries, prunning was nonexistent.
@@ -83,4 +94,25 @@ As we don't time the inserts in this task, I chose the most complete ordering sc
 ## Q3
 *pic-3*
 
-# part 3:
+# part 3: Redis
+
+## Setup
+
+To set up nodes and run the loadtest:
+
+```
+cd part-3-redis
+cp .env.example .env
+docker compose up
+```
+
+## Task
+
+I decided to implement rate limiter in Lua and load service in python. Each users rate limit is in a redis key, the value is number of requests that have been handled already. If the number of requests is bigger than allowed, request is denined. TTL of key is equal to rate limit window, and eviction policy is volatile-lrm, so mostly the small-rate users get evicted, because they are the oldest writes. 
+
+## Test
+
+My python producer was quite slow and couldn't fill the Redis enough to get evictions, so I had to limit its memory a lot (4Mb), get a big window (5s), low rate limit and so on.
+This way, I got about 15% rejections and about 10,000 evictions:
+
+*pic-3*

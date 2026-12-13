@@ -1,0 +1,3 @@
+redis==8.2.0
+# Optional C parser that redis-py picks up automatically: faster reply parsing.
+hiredis==3.5.0
