@@ -12,8 +12,7 @@ docker compose ps -a
 
 The cluster contains of 3 DataNodes, 1 NameNode, 1 ResourceManager and 1 NodeManager (worker):
 
-*pic-1*
-
+![part-1-1](part-1-1.png)
 
 ## Generated events
 
@@ -29,7 +28,7 @@ Both runs use identical input, split settings, one reducer, and memory settings;
 
 Measured on the full 256 MiB input:
 
-*pic-2*
+![part-1-2](part-1-2.png)
 
 Results counts:
 
@@ -60,7 +59,9 @@ I have stopped a DataNode:
 docker compose stop datanode3
 ```
 After a minute, cluster managed to find the missing node and showed 9 missing replicas (33%).
-*pic-4*
+
+
+![part-1-3](part-1-3.png)
 
 I ran both jobs (with and without combiner) and got the same results. The time measurements are within error margin (that is quite big, 56-78s between identical combiner runs). RAM usage increase is very small too. So cluster can work (on same virtually allocated) as fast with 2 DataNodes as with 3. The only possible problem could be data loss.
 
@@ -86,13 +87,13 @@ After this, I decided to partition by month, I got (a) to work 25% faster. Its h
 As we don't time the inserts in this task, I chose the most complete ordering scheme: `ORDER BY (country, event_type, event_time)`.
 
 ## Q1
-*pic-1*
+![part-2-1](part-2-1.png)
 
 ## Q2
-*pic-2*
+![part-2-2](part-2-2.png)
 
 ## Q3
-*pic-3*
+![part-2-3](part-2-3.png)
 
 # part 3: Redis
 
@@ -115,4 +116,4 @@ I decided to implement rate limiter in Lua and load service in python. Each user
 My python producer was quite slow and couldn't fill the Redis enough to get evictions, so I had to limit its memory a lot (4Mb), get a big window (5s), low rate limit and so on.
 This way, I got about 15% rejections and about 10,000 evictions:
 
-*pic-3*
+![part-3-1](part-3-1png)
