@@ -1,0 +1,9 @@
+FROM python:3.15.3-slim-trixie
+
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY loadtest.py .
+
+USER nobody
+ENTRYPOINT ["python", "loadtest.py"]

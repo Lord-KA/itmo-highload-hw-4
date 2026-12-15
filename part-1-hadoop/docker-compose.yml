@@ -1,0 +1,161 @@
+name: hw4
+
+x-hadoop: &hadoop
+  image: hw4-hadoop:3.4.3
+  pull_policy: never
+  environment: &hadoop-env
+    HADOOP_HOME: /opt/hadoop
+    HADOOP_COMMON_HOME: /opt/hadoop
+    HADOOP_HDFS_HOME: /opt/hadoop
+    HADOOP_YARN_HOME: /opt/hadoop
+    HADOOP_MAPRED_HOME: /opt/hadoop
+    HADOOP_CONF_DIR: /opt/hadoop/etc/hadoop
+    HADOOP_HEAPSIZE_MAX: "256"
+    HADOOP_OPTS: -XX:ActiveProcessorCount=2
+    PYTHONUNBUFFERED: "1"
+  restart: unless-stopped
+  healthcheck: &healthcheck
+    interval: 10s
+    timeout: 5s
+    retries: 30
+    start_period: 20s
+
+services:
+  namenode:
+    <<: *hadoop
+    build: ./hadoop
+    hostname: namenode
+    command: [namenode]
+    ports:
+      - "127.0.0.1:9870:9870"
+    volumes:
+      - namenode_data:/data/namenode
+    mem_limit: 512m
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, python3, /opt/part1/scripts/healthcheck.py, namenode]
+
+  datanode1:
+    <<: *hadoop
+    hostname: datanode1
+    command: [datanode]
+    environment:
+      <<: *hadoop-env
+      HADOOP_HEAPSIZE_MAX: "128"
+    volumes:
+      - datanode1_data:/data/datanode
+    mem_limit: 384m
+    depends_on:
+      namenode:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, python3, /opt/part1/scripts/healthcheck.py, datanode]
+
+  datanode2:
+    <<: *hadoop
+    hostname: datanode2
+    command: [datanode]
+    environment:
+      <<: *hadoop-env
+      HADOOP_HEAPSIZE_MAX: "128"
+    volumes:
+      - datanode2_data:/data/datanode
+    mem_limit: 384m
+    depends_on:
+      namenode:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, python3, /opt/part1/scripts/healthcheck.py, datanode]
+
+  datanode3:
+    <<: *hadoop
+    hostname: datanode3
+    command: [datanode]
+    environment:
+      <<: *hadoop-env
+      HADOOP_HEAPSIZE_MAX: "128"
+    volumes:
+      - datanode3_data:/data/datanode
+    mem_limit: 384m
+    depends_on:
+      namenode:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, python3, /opt/part1/scripts/healthcheck.py, datanode]
+
+  resourcemanager:
+    <<: *hadoop
+    hostname: resourcemanager
+    command: [resourcemanager]
+    ports:
+      - "127.0.0.1:8088:8088"
+    mem_limit: 512m
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, python3, /opt/part1/scripts/healthcheck.py, resourcemanager]
+
+  nodemanager:
+    <<: *hadoop
+    hostname: nodemanager
+    command: [nodemanager]
+    volumes:
+      - yarn_local:/data/yarn/local
+      - yarn_logs:/data/yarn/logs
+    mem_limit: 2048m
+    depends_on:
+      resourcemanager:
+        condition: service_healthy
+      namenode:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: [CMD, python3, /opt/part1/scripts/healthcheck.py, nodemanager]
+
+  hdfs-init:
+    <<: *hadoop
+    command: [init]
+    restart: "no"
+    environment:
+      <<: *hadoop-env
+      HADOOP_HEAPSIZE_MAX: "128"
+    mem_limit: 384m
+    volumes:
+      - dataset:/data/dataset
+    depends_on:
+      datanode1:
+        condition: service_healthy
+      datanode2:
+        condition: service_healthy
+      datanode3:
+        condition: service_healthy
+      nodemanager:
+        condition: service_healthy
+    healthcheck:
+      disable: true
+
+  part1-run:
+    <<: *hadoop
+    entrypoint: [/usr/local/bin/dumb-init, --, python3, /opt/part1/jobs/run_mapreduce.py]
+    command: []
+    restart: "no"
+    environment:
+      <<: *hadoop-env
+      HADOOP_HEAPSIZE_MAX: "128"
+    mem_limit: 384m
+    depends_on:
+      hdfs-init:
+        condition: service_completed_successfully
+    healthcheck:
+      disable: true
+
+volumes:
+  namenode_data:
+  datanode1_data:
+  datanode2_data:
+  datanode3_data:
+  yarn_local:
+  yarn_logs:
+  dataset:
